@@ -66,6 +66,20 @@ impl FXMacroDataClient {
         self.url(&format!("/central_bankers/{}", norm(currency)))
     }
 
+    /// Adds `limit`/`offset` to a list URL. List endpoints return 20 rows by
+    /// default and at most 100 per request, newest first; keep requesting
+    /// with `pagination.next_offset` while `pagination.has_more` is true.
+    pub fn page(&self, url: &str, limit: u32, offset: u32) -> String {
+        let sep = if url.contains('?') { '&' } else { '?' };
+        format!(
+            "{}{}limit={}&offset={}",
+            url,
+            sep,
+            limit.clamp(1, 100),
+            offset
+        )
+    }
+
     /// Header to send with each request, or `None` when no key is set.
     pub fn auth_header(&self) -> Option<(&'static str, &str)> {
         self.api_key.as_deref().map(|key| ("X-API-Key", key))
@@ -91,6 +105,20 @@ mod tests {
         assert_eq!(url, "https://api.fxmacrodata.com/v1/calendar/usd");
         assert!(!url.contains("api_key"));
         assert_eq!(client.auth_header(), Some(("X-API-Key", "test-key")));
+    }
+
+    #[test]
+    fn page_adds_limit_and_offset() {
+        let client = FXMacroDataClient::new("");
+        let url = client.page(&client.forex("EUR", "USD"), 500, 100);
+        assert_eq!(
+            url,
+            "https://api.fxmacrodata.com/v1/forex/eur/usd?limit=100&offset=100"
+        );
+        assert_eq!(
+            client.page("https://x/v1/cot/usd?start=2020-01-01", 50, 0),
+            "https://x/v1/cot/usd?start=2020-01-01&limit=50&offset=0"
+        );
     }
 
     #[test]
