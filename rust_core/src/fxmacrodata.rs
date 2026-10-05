@@ -1,7 +1,17 @@
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct FXMacroDataClient {
     base_url: String,
     api_key: Option<String>,
+}
+
+// Hand-written so the API key never shows up in `{:?}` output or logs.
+impl std::fmt::Debug for FXMacroDataClient {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FXMacroDataClient")
+            .field("base_url", &self.base_url)
+            .field("api_key", &self.api_key.as_ref().map(|_| "<redacted>"))
+            .finish()
+    }
 }
 
 impl FXMacroDataClient {
@@ -116,6 +126,14 @@ mod tests {
             client.page("https://x/v1/cot/usd?start=2020-01-01", 50, 0),
             "https://x/v1/cot/usd?start=2020-01-01&limit=50&offset=0"
         );
+    }
+
+    #[test]
+    fn debug_output_redacts_key() {
+        let client = FXMacroDataClient::new("test-key");
+        let debug = format!("{:?}", client);
+        assert!(!debug.contains("test-key"));
+        assert!(debug.contains("<redacted>"));
     }
 
     #[test]
